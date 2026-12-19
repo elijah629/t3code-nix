@@ -1,0 +1,68 @@
+name: Update dependencies
+on:
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: flake-updates
+jobs:
+  validate:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+      - id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 script/update-release.py
+          nix flake update codex-cli agy-cli
+          if git diff --quiet -- flake.lock release.json; then exit 0; fi
+          nix flake check --no-write-lock-file --print-build-logs
+          echo changed=true >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.update.outputs.changed == 'true'
+        with:
+          name: validated-update
+          path: |
+            flake.lock
+            release.json
+  propose:
+    needs: validate
+    if: needs.validate.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-update
+          path: updated
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          branch=automation/t3-updates
+          ref=refs/heads/$branch
+          test "$(git ls-remote origin "refs/heads/$BASE" | cut -f1)" = "$(git rev-parse HEAD)"
+          cp updated/flake.lock updated/release.json .
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- flake.lock release.json
+          git commit -m 'Update T3 Code and provider inputs'
+          old=$(git ls-remote origin "$ref" | cut -f1)
+          git push --force-with-lease="$ref:$old" origin "HEAD:$ref"
+          if ! gh pr view "$branch" --json state --jq '.state' 2>/dev/null | grep -qx OPEN; then
+            gh pr create --base "$BASE" --head "$branch" --title 'Update T3 Code and provider inputs' --body 'Updated stable T3 Code, Codex, and Antigravity. Nix flake checks passed before proposing this update.'
+          fi

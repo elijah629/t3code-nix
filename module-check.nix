@@ -17,10 +17,8 @@ let
             enable = true;
             extraArgs = [ "--host" "127.0.0.1" "--port" "3773" ];
           };
-          nix = {
-            providers.codex.enable = true;
-            providers.agy = { enable = true; browserLogin = true; };
-          };
+          providers.codex.enable = true;
+          providers.agy = { enable = true; browserLogin = true; };
         };
       }
     ];
@@ -28,6 +26,7 @@ let
   wrapped = hm.config.programs.t3code.package;
   service = hm.config.systemd.user.services.t3code.Service.ExecStart;
 in
+assert hm.config.programs.t3code.providers.codex.enable;
 assert hm.config.programs.t3code.userSettings.enableProviderUpdateChecks == false;
 assert builtins.any (pkgs.lib.hasInfix "/bin/t3 serve") service;
 pkgs.runCommand "t3code-module-check" { } ''

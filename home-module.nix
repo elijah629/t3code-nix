@@ -1,7 +1,7 @@
 { inputs }:
 { config, lib, pkgs, ... }:
 let
-  cfg = config.programs.t3code.nix;
+  cfg = config.programs.t3code;
   system = pkgs.stdenv.hostPlatform.system;
   t3 = import ./packages.nix { inherit pkgs; inherit (cfg) bindPaths; };
   agyBrowser = pkgs.writeShellScriptBin "agy" ''
@@ -35,7 +35,25 @@ let
     '';
   };
 in {
-  options.programs.t3code.nix = {
+  imports = map (path: lib.mkRenamedOptionModule
+    ([ "programs" "t3code" "nix" ] ++ path)
+    ([ "programs" "t3code" ] ++ path)
+  ) [
+    [ "desktop" "enable" ]
+    [ "cli" "enable" ]
+    [ "bindPaths" ]
+    [ "extraPackages" ]
+    [ "environment" ]
+    [ "useRuntimeDirForSockets" ]
+    [ "providers" "codex" "enable" ]
+    [ "providers" "codex" "package" ]
+    [ "providers" "codex" "home" ]
+    [ "providers" "agy" "enable" ]
+    [ "providers" "agy" "package" ]
+    [ "providers" "agy" "browserLogin" ]
+    [ "providers" "agy" "fileTokenStorage" ]
+  ];
+  options.programs.t3code = {
     desktop.enable = lib.mkOption { type = lib.types.bool; default = true; description = "Install the desktop app."; };
     cli.enable = lib.mkOption { type = lib.types.bool; default = true; description = "Install the t3 command."; };
     bindPaths = lib.mkOption { type = lib.types.listOf (lib.types.strMatching "/.*"); default = [ ]; description = "Additional existing absolute paths to bind into the T3 FHS environment."; };

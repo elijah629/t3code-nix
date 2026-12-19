@@ -1,30 +1,35 @@
 { pkgs, inputs }:
 let
-  evaluated = pkgs.lib.evalModules {
-    specialArgs = { inherit pkgs; };
+  hm = inputs.home-manager.lib.homeManagerConfiguration {
+    inherit pkgs;
     modules = [
       (import ./home-module.nix { inherit inputs; })
-      ({ lib, ... }: {
-        options = {
-          home.homeDirectory = lib.mkOption { type = lib.types.str; };
-          home.packages = lib.mkOption { type = lib.types.listOf lib.types.package; };
-          xdg.mimeApps = lib.mkOption { type = lib.types.attrs; };
-          assertions = lib.mkOption { type = lib.types.listOf lib.types.attrs; default = [ ]; };
+      {
+        home = {
+          username = "demo";
+          homeDirectory = "/home/demo";
+          stateVersion = "26.11";
         };
-        config = {
-          home.homeDirectory = "/home/demo";
-          programs.t3code = {
+        programs.t3code = {
+          enable = true;
+          userSettings.enableProviderUpdateChecks = false;
+          server = {
             enable = true;
+            extraArgs = [ "--host" "127.0.0.1" "--port" "3773" ];
+          };
+          nix = {
             providers.codex.enable = true;
             providers.agy = { enable = true; browserLogin = true; };
           };
         };
-      })
+      }
     ];
   };
-  wrapped = builtins.head evaluated.config.home.packages;
+  wrapped = hm.config.programs.t3code.package;
+  service = hm.config.systemd.user.services.t3code.Service.ExecStart;
 in
-assert builtins.all (v: v.assertion) evaluated.config.assertions;
+assert hm.config.programs.t3code.userSettings.enableProviderUpdateChecks == false;
+assert builtins.any (pkgs.lib.hasInfix "/bin/t3 serve") service;
 pkgs.runCommand "t3code-module-check" { } ''
   test -x ${wrapped}/bin/t3
   test -x ${wrapped}/bin/t3code-desktop

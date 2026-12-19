@@ -2,6 +2,10 @@
   description = "T3 Code for NixOS and Home Manager, with optional Codex and Antigravity runtimes";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     codex-cli = {
       url = "github:sadjow/codex-nix";
       inputs.nixpkgs.follows = "nixpkgs";

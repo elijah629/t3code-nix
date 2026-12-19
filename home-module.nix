@@ -1,7 +1,7 @@
 { inputs }:
 { config, lib, pkgs, ... }:
 let
-  cfg = config.programs.t3code;
+  cfg = config.programs.t3code.nix;
   system = pkgs.stdenv.hostPlatform.system;
   t3 = import ./packages.nix { inherit pkgs; inherit (cfg) bindPaths; };
   agyBrowser = pkgs.writeShellScriptBin "agy" ''
@@ -14,6 +14,7 @@ let
   extraEnv = lib.concatStringsSep " " (lib.mapAttrsToList (name: value: "--set ${quote name} ${quote value}") cfg.environment);
   wrapped = pkgs.symlinkJoin {
     name = "t3code";
+    meta.mainProgram = if cfg.desktop.enable then "t3code-desktop" else "t3";
     paths = lib.optional cfg.cli.enable t3.cli ++ lib.optional cfg.desktop.enable t3.desktop;
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
@@ -34,8 +35,7 @@ let
     '';
   };
 in {
-  options.programs.t3code = {
-    enable = lib.mkEnableOption "T3 Code";
+  options.programs.t3code.nix = {
     desktop.enable = lib.mkOption { type = lib.types.bool; default = true; description = "Install the desktop app."; };
     cli.enable = lib.mkOption { type = lib.types.bool; default = true; description = "Install the t3 command."; };
     bindPaths = lib.mkOption { type = lib.types.listOf (lib.types.strMatching "/.*"); default = [ ]; description = "Additional existing absolute paths to bind into the T3 FHS environment."; };
@@ -54,14 +54,14 @@ in {
       fileTokenStorage = lib.mkOption { type = lib.types.bool; default = false; description = "Opt into the Antigravity CLI's file-backed token storage. Token contents remain outside Nix."; };
     };
   };
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf config.programs.t3code.enable {
     assertions = [
       { assertion = system == "x86_64-linux"; message = "t3code-nix currently supports x86_64-linux only."; }
       { assertion = cfg.desktop.enable || cfg.cli.enable; message = "Enable at least one T3 launcher."; }
       { assertion = lib.all (name: builtins.match "[A-Za-z_][A-Za-z0-9_]*" name != null) (builtins.attrNames cfg.environment);
         message = "T3 environment variable names must be valid shell identifiers."; }
     ];
-    home.packages = [ wrapped ];
+    programs.t3code.package = lib.mkDefault wrapped;
     xdg.mimeApps = lib.mkIf cfg.desktop.enable {
       associations.added."x-scheme-handler/t3code" = [ "t3code.desktop" ];
       defaultApplications."x-scheme-handler/t3code" = [ "t3code.desktop" ];

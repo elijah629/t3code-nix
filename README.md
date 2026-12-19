@@ -7,6 +7,7 @@ T3 Code desktop and CLI for **x86_64-linux**, with optional Codex and Google Ant
 t3code-nix = {
   url = "github:elijah629/t3code-nix";
   inputs.nixpkgs.follows = "nixpkgs";
+  inputs.home-manager.follows = "home-manager";
 };
 ```
 
@@ -18,16 +19,25 @@ t3code-nix = {
 
   programs.t3code = {
     enable = true;
-    providers.codex.enable = true;
-    providers.agy.enable = true;
-    extraPackages = with pkgs; [ git openssh xdg-utils ripgrep jq ];
+    nix = {
+      providers.codex.enable = true;
+      providers.agy.enable = true;
+      extraPackages = with pkgs; [ git openssh xdg-utils ripgrep jq ];
+    };
+
+    # Optional native Home Manager options. Leave unset to keep app-managed state.
+    # userSettings.enableProviderUpdateChecks = false;
+    # server.enable = true;
+    # server.extraArgs = [ "--host" "127.0.0.1" "--port" "3773" ];
   };
 }
 ```
 
 For Home Manager integrated into NixOS, add the module under your Home Manager user's `imports`, not the top-level NixOS `imports`. To use packages without the module, run `nix run github:elijah629/t3code-nix` or `nix run github:elijah629/t3code-nix#cli -- --help`.
 
-| Option under `programs.t3code` | Purpose |
+Requires a Home Manager version that includes its native `programs.t3code` module. This flake extends that module rather than replacing it; all native options remain available, including `userSettings`, `clientSettings`, `keybindings`, `themes`, and the user service with `server.extraArgs` and `server.environmentFile`. Do not run a desktop-owned backend and a headless backend on the same port and state simultaneously. The module does not manage settings or start a service unless the host opts in. Put no secrets in declarative settings.
+
+| Option under `programs.t3code.nix` | Purpose |
 | --- | --- |
 | `desktop.enable`, `cli.enable` | Install either launcher or both (default: both). |
 | `providers.codex.home` | Defaults to `~/.t3/codex-home`. Point to the existing state directory when migrating; `null` leaves it unset. |
